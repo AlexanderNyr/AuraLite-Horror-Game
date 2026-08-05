@@ -6,9 +6,18 @@ on:
   pull_request:
 
 jobs:
+  metadata:
+    name: Dependency metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify SDL2 version and checksum agreement
+        run: python3 cmake/verify_sdl_metadata.py
+
   linux:
     name: Linux CMake
     runs-on: ubuntu-latest
+    needs: metadata
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +39,7 @@ jobs:
   windows:
     name: Windows CMake
     runs-on: windows-latest
+    needs: metadata
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +52,7 @@ jobs:
   android:
     name: Android Debug APK
     runs-on: ubuntu-latest
+    needs: metadata
     steps:
       - uses: actions/checkout@v4
 

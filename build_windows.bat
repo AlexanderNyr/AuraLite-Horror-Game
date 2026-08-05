@@ -1,102 +1,63 @@
 @echo off
+setlocal
+set "ROOT=%~dp0"
 title Building AnxietyHorror
 echo =========================================================
-echo    AnxietyHorror - Windows Build Script
-echo =========================================================
-echo.
+echo    AnxietyHorror - Windows Release Build
+ echo =========================================================
 
-:: Check for CMake in the system
 where cmake >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [ERROR] CMake was not found in your PATH!
-    echo Please download and install CMake from: https://cmake.org/
-    echo Make sure to select "Add CMake to the system PATH" during installation.
-    goto error
+if errorlevel 1 (
+    echo [ERROR] CMake was not found in PATH.
+    echo Install CMake and a supported C++ compiler, then try again.
+    goto :failure
 )
 
-:: Create build folder if it does not exist
-if not exist build (
-    echo [INFO] Creating build directory...
-    mkdir build
+if not exist "%ROOT%build" mkdir "%ROOT%build"
+if errorlevel 1 (
+    echo [ERROR] Could not create "%ROOT%build".
+    goto :failure
 )
 
-cd build
-
-echo [INFO] Configuring the project using CMake...
-echo [INFO] Note: If SDL2 is not found on your system, CMake will automatically
-echo        download and compile it. This may take a moment on the first run.
-echo.
-
-cmake -DCMAKE_BUILD_TYPE=Release ..
-if %errorlevel% neq 0 (
-    echo [ERROR] CMake configuration failed!
-    goto error
+echo [INFO] Configuring Release build...
+cmake -S "%ROOT%" -B "%ROOT%build" -DCMAKE_BUILD_TYPE=Release
+if errorlevel 1 (
+    echo [ERROR] CMake configuration failed.
+    goto :failure
 )
 
-echo.
-echo [INFO] Compiling the project...
-cmake --build . --config Release
-if %errorlevel% neq 0 (
-    echo [ERROR] Compilation failed!
-    goto error
+echo [INFO] Building...
+cmake --build "%ROOT%build" --config Release
+if errorlevel 1 (
+    echo [ERROR] Compilation failed.
+    goto :failure
 )
 
-cd ..
-
-echo.
-:: Clean up old copy if it exists to make sure we detect the new one
-if exist AnxietyHorror.exe del /f /q AnxietyHorror.exe >nul 2>nul
-
-:: Copy the executable to the root folder
-if exist build\Release\AnxietyHorror.exe (
-    echo [INFO] Copying AnxietyHorror.exe from build\Release\ to root folder...
-    copy /y build\Release\AnxietyHorror.exe . >nul
-)
-if exist build\AnxietyHorror.exe (
-    echo [INFO] Copying AnxietyHorror.exe from build\ to root folder...
-    copy /y build\AnxietyHorror.exe . >nul
+set "SOURCE_EXE="
+if exist "%ROOT%build\Release\AnxietyHorror.exe" set "SOURCE_EXE=%ROOT%build\Release\AnxietyHorror.exe"
+if exist "%ROOT%build\AnxietyHorror.exe" set "SOURCE_EXE=%ROOT%build\AnxietyHorror.exe"
+if "%SOURCE_EXE%"=="" (
+    echo [ERROR] Build completed but AnxietyHorror.exe was not found.
+    goto :failure
 )
 
-:: Foolproof check if the file exists in the root folder now
-set COPIED=0
-if exist AnxietyHorror.exe set COPIED=1
+copy /y "%SOURCE_EXE%" "%ROOT%AnxietyHorror.exe" >nul
+if errorlevel 1 (
+    echo [ERROR] Could not copy the executable to the repository root.
+    goto :failure
+)
 
-echo =========================================================
-if "%COPIED%"=="1" goto build_ok
-goto build_fail
+if not exist "%ROOT%AnxietyHorror.exe" (
+    echo [ERROR] Copy command returned success but the executable is missing.
+    goto :failure
+)
 
-:build_ok
-echo [SUCCESS] Build completed successfully!
-echo.
-echo The executable "AnxietyHorror.exe" has been placed in:
-echo --^> %CD%\AnxietyHorror.exe
-echo.
-echo Double-click "AnxietyHorror.exe" in this folder to play the game!
-goto end_report
+echo [SUCCESS] Build completed successfully.
+echo [INFO] Executable: "%ROOT%AnxietyHorror.exe"
+endlocal
+exit /b 0
 
-:build_fail
-echo [WARNING] Build claimed success, but the .exe was not found!
-echo.
-echo This is 99%% likely due to Windows Defender (Antivirus) silently
-echo deleting/quarantining the freshly compiled file as a false positive.
-echo.
-echo To fix this:
-echo 1. Open "Windows Security" (Безопасность Windows).
-echo 2. Go to "Protection History" (Журнал защиты).
-echo 3. Find the recent blocked threat (usually Trojan:Win32/Wacatac in this folder).
-echo 4. Click "Actions" -> "Allow on device" (Разрешить на устройстве) or "Restore".
-echo 5. Or, add this folder to your Antivirus Exclusions and run this script again.
-goto end_report
-
-:end_report
-echo =========================================================
-goto end
-
-:error
-echo.
-echo [FAIL] Build failed. Please check the error messages above.
-echo =========================================================
-cd ..
-
-:end
-pause
+:failure
+echo [FAIL] Build did not complete. See messages above.
+endlocal
+exit /b 1

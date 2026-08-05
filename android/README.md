@@ -1,38 +1,62 @@
 # Android build
 
-The project is now set up to build an Android APK with SDL2.
+AuraLite builds an Android APK through Gradle, Android NDK CMake and SDL2.
+The project uses OpenGL ES 3.2 and targets API 33.
 
-## What is already configured
+## Included configuration
 
-- `CMakeLists.txt` (project root) builds `libSDL2.so` via CMake/FetchContent for Android and links the native `main` library against it.
-- `app/src/main/java/org/libsdl/app/` contains the required SDL2 Java classes (`SDLActivity`, `SDLSurface`, `SDLAudioManager`, `HIDDevice*`, etc.).
-- `app/src/main/java/com/example/horror/MainActivity.kt` extends `SDLActivity` and loads the native libraries `SDL2` and `main`.
-- `app/build.gradle` contains a `downloadSDL2` task that fetches the SDL2 Java sources automatically if they are missing.
-- `.lang` localization files are packaged as assets via `sourceSets`.
+- Root `CMakeLists.txt` builds SDL2 and native `libmain.so` for Android.
+- `app/src/main/java/org/libsdl/app/` contains the SDL2 Java activity sources.
+- `MainActivity.kt` extends `SDLActivity` and loads `SDL2` followed by `main`.
+- `lang/*.lang` files are copied into packaged application assets.
+- The Gradle wrapper is committed: `android/gradlew` and
+  `android/gradle/wrapper/`.
 
-## Requirements
+## Required tools
 
-- Android Studio or the Android SDK command line tools
-- Android SDK (API 33 used by the project)
-- Android NDK (CMake 3.22.1)
-- `curl` in PATH (used by the Gradle task to download SDL2 Java sources on first build)
+- Java 17
+- Android SDK API 33
+- Android NDK 25.2.9519653 (r25c)
+- Android CMake 3.22.1
+- Gradle 8.5 through the committed wrapper
 
 ## Build
 
 ```bash
 cd android
-# If you add/use a Gradle wrapper:
-./gradlew assembleDebug
-# Or with a system Gradle installation:
-gradle assembleDebug
+chmod +x gradlew
+./gradlew assembleDebug --no-daemon --stacktrace
 ```
 
-The first build will:
-1. Download SDL2 sources (if the Java files are not already present).
-2. Build `libSDL2.so` and `libmain.so` via CMake/NDK.
-3. Produce `android/app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is written to:
 
-If you want to use a pre-downloaded SDL2 checkout instead of FetchContent, place it at `third_party/SDL2/`; CMake will prefer that local copy.
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
 
+## SDL2 dependency policy
 
-Note: the repository may not include Gradle wrapper files. In that case either open `android/` in Android Studio, run `gradle wrapper`, or use an installed `gradle` command.
+SDL 2.28.5 is declared in both root CMake and Gradle. From the repository
+root, verify they agree before a build:
+
+```bash
+python3 cmake/verify_sdl_metadata.py
+```
+
+Normal builds fetch native SDL2 through CMake when it is not otherwise
+available. To force a local SDL2 checkout, create `third_party/SDL2` at the
+repository root and pass these CMake arguments to the Android native build:
+
+```text
+-DANXIETYHORROR_USE_VENDORED_SDL=ON
+-DANXIETYHORROR_ALLOW_FETCHCONTENT=OFF
+```
+
+With the vendored flag selected, CMake fails rather than downloading when the
+checkout is absent. This makes offline build intent explicit.
+
+## Current validation status
+
+The Gradle configuration has a CI APK build job. Physical-device validation
+for lifecycle behavior, GLES performance and complete touch-only menu
+navigation is planned work; see `../AURALITE_STABILIZATION_PLAN.md`.
