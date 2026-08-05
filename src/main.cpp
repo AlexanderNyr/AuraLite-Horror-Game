@@ -5,6 +5,7 @@
 #include "game.hpp"
 #include "audio.hpp"
 #include <iostream>
+#include <string>
 
 #ifdef __ANDROID__
     #include <GLES3/gl32.h>
@@ -16,8 +17,19 @@
 Game game;
 
 int main(int argc, char* argv[]) {
-    (void)argc;
-    (void)argv;
+    if (argc > 1 && std::string(argv[1]) == "--diagnostics") {
+        std::cout << "AnxietyHorror diagnostics\n";
+        std::cout << "Build target: "
+#ifdef __ANDROID__
+                  << "Android / OpenGL ES 3.2\n";
+#else
+                  << "desktop / OpenGL 4.5 Core\n";
+#endif
+        std::cout << "Language directory: lang\n";
+        std::cout << "Save file: anxietyhorror_save.dat\n";
+        std::cout << "Settings file: anxietyhorror_settings.dat\n";
+        return 0;
+    }
 #ifndef __ANDROID__
     SDL_SetMainReady();
 #endif
@@ -126,7 +138,7 @@ int main(int argc, char* argv[]) {
                 running = false;
             }
             else if (event.type == SDL_WINDOWEVENT) {
-                if (event.window.event == SDL_WINDOWEVENT_RESIZED || 
+                if (event.window.event == SDL_WINDOWEVENT_RESIZED ||
                     event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
                     width = event.window.data1;
                     height = event.window.data2;

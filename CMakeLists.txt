@@ -169,3 +169,34 @@ else()
                 $<TARGET_FILE_DIR:AnxietyHorror>/lang
         COMMENT "Copying .lang localization files next to the executable")
 endif()
+
+include(CTest)
+if(BUILD_TESTING AND NOT ANDROID)
+    add_executable(AnxietyHorrorCoreTests
+        tests/test_core.cpp
+        src/localization.cpp
+        src/save_system.cpp
+        src/settings_system.cpp
+    )
+    target_include_directories(AnxietyHorrorCoreTests PRIVATE src)
+    target_compile_features(AnxietyHorrorCoreTests PRIVATE cxx_std_17)
+    if(ANXIETYHORROR_WARNINGS)
+        if(MSVC)
+            target_compile_options(AnxietyHorrorCoreTests PRIVATE /W4 /permissive-)
+        else()
+            target_compile_options(AnxietyHorrorCoreTests PRIVATE -Wall -Wextra -Wpedantic)
+        endif()
+    endif()
+    add_test(NAME core_logic COMMAND AnxietyHorrorCoreTests)
+
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(
+            NAME localization_parity
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/check_lang_parity.py
+                    ${CMAKE_SOURCE_DIR}/lang
+        )
+    else()
+        message(STATUS "Python3 not found: localization_parity test is unavailable")
+    endif()
+endif()

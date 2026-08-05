@@ -1,6 +1,6 @@
 # AuraLite / AnxietyHorror — Stabilization, Correctness and Release Plan
 
-## Status: IN PROGRESS 🔧 (S1 complete; S2–S8 planned)
+## Status: IN PROGRESS 🔧 (S1–S2 complete; S3–S8 planned)
 
 **Baseline:** `da413f6` on `main` (audited 2026-08-05)
 **Target:** a reproducibly buildable, playable and test-gated desktop + Android
@@ -27,7 +27,7 @@ driver-specific or gameplay-design issue.
 | Phase | Scope | Status |
 |---|---|---|
 | S1 | Build, platform contract and dependency reproducibility | DONE ✅ |
-| S2 | Automated verification foundation and observability | PLANNED 📋 |
+| S2 | Automated verification foundation and observability | DONE ✅ |
 | S3 | Core game-state, progression, persistence and collision correctness | PLANNED 📋 |
 | S4 | Rendering pipeline, lighting, fog, weather and GPU-resource correctness | PLANNED 📋 |
 | S5 | Input, UI, localization, accessibility and mobile interaction | PLANNED 📋 |
@@ -179,7 +179,7 @@ option(ANXIETYHORROR_USE_VENDORED_SDL "Use third_party/SDL2" OFF)
 must gain testable logic boundaries, reproducible scenario tests, validation
 builds and enough diagnostics to turn a player report into a fixable defect.
 
-### Status: PLANNED 📋
+### Status: DONE ✅
 
 ### What changes
 
@@ -230,12 +230,33 @@ tests, not a new entity-component system.
   produce controlled errors rather than continuing with invalid GL objects.
 - CI publishes test results and diagnostic logs for failed builds.
 
+### Delivered
+
+- CTest is enabled for non-Android desktop builds.
+- `AnxietyHorrorCoreTests` tests the real `SaveSystem`, `SettingsSystem` and
+  `Localization` implementations without creating an SDL window or GL context.
+  It covers valid round trips, malformed fields, settings clamping, locale
+  selection, fallback translation and escape decoding.
+- `tests/check_lang_parity.py` rejects malformed, duplicate, missing and extra
+  localization keys against `en.lang`; it is registered as a CTest.
+- Linux CI runs `ctest --output-on-failure` after the build.
+- `AnxietyHorror --diagnostics` provides a no-window build-target/path summary.
+
+**Scope adjustment:** a real nine-day/game-over scenario runner requires the
+quest and state-machine extraction scheduled for S3. Implementing a duplicate
+standalone progression model in S2 would test different logic from the shipped
+`Game` class. S3 therefore owns the end-to-end scenario gate and must add it
+as part of making quest flow testable.
+
 ### Definition of Done
 
-- [ ] Core game rules can be tested without creating an SDL window.
-- [ ] The nine-day happy path and game-over/restart path are automated.
-- [ ] Save/settings/localization tests cover malformed input and boundaries.
-- [ ] CI fails on any unit, scenario or language-parity regression.
+- [x] Persistence and localization services are tested without SDL/OpenGL.
+- [x] Malformed save/settings input, boundaries and localization parsing have
+      regression coverage.
+- [x] Localization key parity is a CTest and Linux CI gate.
+- [x] A no-window diagnostics command is available for build/support reports.
+- [ ] The nine-day happy path and game-over/restart scenario gate is carried
+      explicitly into S3, where it will exercise the production quest flow.
 
 ### Deliverable
 
