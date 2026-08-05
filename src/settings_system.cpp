@@ -5,6 +5,10 @@
 #include <cstdio>
 #include <cmath>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #ifdef __ANDROID__
 #include <SDL2/SDL.h>
 #endif
@@ -16,6 +20,15 @@ static std::string resolveSettingsPath(const std::string& filePath) {
     }
 #endif
     return filePath;
+}
+
+static bool replaceSettingsFile(const std::string& temporaryPath, const std::string& destinationPath) {
+#ifdef _WIN32
+    return MoveFileExA(temporaryPath.c_str(), destinationPath.c_str(),
+                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return std::rename(temporaryPath.c_str(), destinationPath.c_str()) == 0;
+#endif
 }
 
 void GameSettings::sanitize() {
@@ -49,8 +62,8 @@ bool SettingsSystem::saveSettings(const GameSettings& settings, const std::strin
         return false;
     }
 
-    std::remove(resolvedPath.c_str());
-    if (std::rename(tmpPath.c_str(), resolvedPath.c_str()) != 0) {
+    if (!replaceSettingsFile(tmpPath, resolvedPath)) {
+        std::cerr << "Warning: Failed to replace settings file: " << filePath << std::endl;
         std::remove(tmpPath.c_str());
         return false;
     }

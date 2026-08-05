@@ -4,6 +4,10 @@
 #include <iostream>
 #include <cstdio>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #ifdef __ANDROID__
 #include <SDL2/SDL.h>
 #endif
@@ -15,6 +19,20 @@ static std::string resolveSavePath(const std::string& filePath) {
     }
 #endif
     return filePath;
+}
+
+static bool replaceSaveFile(const std::string& temporaryPath, const std::string& destinationPath) {
+#ifdef _WIN32
+    // std::rename cannot replace an existing destination on Windows. MoveFileEx
+    // performs replacement without deleting the old save before the new one is
+    // ready, and WRITE_THROUGH asks the system to flush the operation.
+    return MoveFileExA(temporaryPath.c_str(), destinationPath.c_str(),
+                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    // POSIX rename atomically replaces the destination when both files are in
+    // the same directory (which the .tmp suffix guarantees).
+    return std::rename(temporaryPath.c_str(), destinationPath.c_str()) == 0;
+#endif
 }
 
 bool SaveSystem::saveGame(const SaveData& data, const std::string& filePath) {
@@ -42,8 +60,8 @@ bool SaveSystem::saveGame(const SaveData& data, const std::string& filePath) {
         return false;
     }
 
-    std::remove(resolvedPath.c_str());
-    if (std::rename(tmpPath.c_str(), resolvedPath.c_str()) != 0) {
+    if (!replaceSaveFile(tmpPath, resolvedPath)) {
+        std::cerr << "Warning: Failed to replace save file: " << filePath << std::endl;
         std::remove(tmpPath.c_str());
         return false;
     }

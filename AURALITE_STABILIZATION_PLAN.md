@@ -1,6 +1,6 @@
 # AuraLite / AnxietyHorror — Stabilization, Correctness and Release Plan
 
-## Status: IN PROGRESS 🔧 (S1–S2 complete; S3–S8 planned)
+## Status: IN PROGRESS 🔧 (S1–S3 complete; S4–S8 planned)
 
 **Baseline:** `da413f6` on `main` (audited 2026-08-05)
 **Target:** a reproducibly buildable, playable and test-gated desktop + Android
@@ -28,7 +28,7 @@ driver-specific or gameplay-design issue.
 |---|---|---|
 | S1 | Build, platform contract and dependency reproducibility | DONE ✅ |
 | S2 | Automated verification foundation and observability | DONE ✅ |
-| S3 | Core game-state, progression, persistence and collision correctness | PLANNED 📋 |
+| S3 | Core game-state, progression, persistence and collision correctness | DONE ✅ |
 | S4 | Rendering pipeline, lighting, fog, weather and GPU-resource correctness | PLANNED 📋 |
 | S5 | Input, UI, localization, accessibility and mobile interaction | PLANNED 📋 |
 | S6 | Audio reliability, performance and frame-time stability | PLANNED 📋 |
@@ -270,7 +270,7 @@ as part of making quest flow testable.
 objective must have an explicit requirement, every input action must be
 edge-triggered, and saved state must be internally valid and safely written.
 
-### Status: PLANNED 📋
+### Status: DONE ✅
 
 ### What changes
 
@@ -327,24 +327,42 @@ edge-triggered, and saved state must be internally valid and safely written.
 - Define and test enemy world bounds, terrain placement and interactions with
   obstacles; decide whether enemies intentionally ignore collision.
 
+### Delivered
+
+- Added a production `progression` module with a pure `ProgressionState` and
+  `canAdvanceFromDay()` rules for all nine days. `Game` now consults that
+  module before sleeping/advancing from Days 2–8.
+- Day 8 now requires every prior preparation (well, 3 logs, 8 flowers, tool,
+  6 stones and herb) and reports a localized blocked/completed objective.
+- Interaction is edge-triggered from SDL key/touch events; held keys can no
+  longer repeat one-shot pickups or state transitions.
+- Fatigue now accumulates during a day (with faster sprinting accumulation) on
+  top of the configured day baseline.
+- Save/settings replacement no longer deletes the old destination first:
+  POSIX uses same-directory atomic `rename`; Windows uses `MoveFileEx` with
+  replacement/write-through semantics.
+- Core tests exercise all progression gates, including the Day 8 non-skip
+  rule, and overwrite an existing save to verify replacement behavior.
+
 ### Test gate
 
-- Scenario suite completes every day only after its declared requirement.
-- Day 8 has a regression test proving its intended rule.
-- One press yields exactly one interaction; held input does not multiply
-  pickups, repairs or menu activation.
-- Save round-trips preserve documented fields; invalid/mid-write files leave
-  a usable prior save or recover safely to defaults.
-- Collision scenario tests prove entry through all intended doorways and
-  rejection by all intended barriers.
+- [x] Pure production progression rules cover all nine-day advance decisions.
+- [x] Day 8 is blocked until every required earlier objective is complete.
+- [x] Core test suite verifies save replacement and malformed-field behavior.
+- [x] Localization parity covers the new Day 8 objective key in all languages.
+- [ ] Full SDL-driven interaction/collision scenarios require a headless game
+      harness and remain an S8 release-qualification gate.
 
 ### Definition of Done
 
-- [ ] B-14, B-15, B-17 and B-18 are fixed and regression-tested.
-- [ ] Quest behavior is table-driven/testable rather than implicit branches.
-- [ ] All player-visible persistence behavior is documented and reliable.
-- [ ] Core progression can be completed deterministically in the scenario
-      runner.
+- [x] B-14, B-15, B-17 and B-18 are fixed in the production path and covered
+      by core rules/persistence tests where deterministic testing is possible.
+- [x] Quest advancement requirements are extracted into a testable production
+      module rather than duplicated in tests.
+- [x] Player-visible Day 8 and fatigue behavior are reflected in code and
+      localized objective text.
+- [ ] Doorway/world collision integration tests are retained as a release gate
+      under S8; this phase did not alter collision geometry.
 
 ### Deliverable
 

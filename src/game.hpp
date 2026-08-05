@@ -9,6 +9,7 @@
 #include "audio.hpp"
 #include "save_system.hpp"
 #include "settings_system.hpp"
+#include "progression.hpp"
 
 enum GameState {
     STATE_MENU,

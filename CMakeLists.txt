@@ -26,6 +26,7 @@ set(GAME_SOURCES
     src/audio.cpp
     src/save_system.cpp
     src/settings_system.cpp
+    src/progression.cpp
 )
 
 function(configure_common_target target_name)
@@ -177,6 +178,7 @@ if(BUILD_TESTING AND NOT ANDROID)
         src/localization.cpp
         src/save_system.cpp
         src/settings_system.cpp
+        src/progression.cpp
     )
     target_include_directories(AnxietyHorrorCoreTests PRIVATE src)
     target_compile_features(AnxietyHorrorCoreTests PRIVATE cxx_std_17)

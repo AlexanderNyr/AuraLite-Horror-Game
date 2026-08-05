@@ -51,6 +51,17 @@ static void addAabb(std::vector<AABB>& boxes, const Vec3& center, const Vec3& ha
     boxes.push_back({ center - halfExtents, center + halfExtents });
 }
 
+static ProgressionState progressionStateFromGame(const Game& game) {
+    ProgressionState state;
+    state.wellRepaired = game.wellRepaired;
+    state.logsCollected = game.logsCollected;
+    state.flowersCollected = game.flowersCollected;
+    state.stonesCollected = game.stonesCollected;
+    state.toolFound = game.toolFound;
+    state.herbFound = game.herbFound;
+    return state;
+}
+
 static void resetProgressData(Game& game) {
     game.wellRepaired = false;
     game.logsCollected = 0;
@@ -492,7 +503,7 @@ void Game::init(int width, int height, bool mobileMode) {
                 if(length(uv-vec2(0.5))<0.12) col=vec4(1.,0.9,0.3,1.);
             }else if(itemType==1) col=vec4(0.55,0.5,0.4,1.);
             else if(itemType==2) col=vec4(0.45,0.6,0.4,1.);
-            float dist=length(itemPos); 
+            float dist=length(itemPos);
             float f=clamp((fogEnd-dist)/(fogEnd-fogStart),0.2,1.);
             FragColor=vec4(mix(fogColor,col.rgb,f*fogDensity),col.a*opacity);
         }
@@ -1142,7 +1153,10 @@ void Game::update(float dt) {
         return;
     }
 
-    const bool interact = actionPressed || keys[SDL_SCANCODE_E] || keys[SDL_SCANCODE_RETURN];
+    // One-shot actions are edge-triggered by SDL_KEYDOWN/touch events. Movement
+    // remains held-state based, but a held interact key cannot repeatedly pick
+    // up objects or re-enter a state transition every update frame.
+    const bool interact = actionPressed;
     actionPressed = false;
 
     bool kMove = keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_D];
@@ -1179,6 +1193,13 @@ void Game::update(float dt) {
     float fatiguePenalty = fatigue * 0.38f;
     if (isSprinting) stamina = clamp(stamina - dt*(0.2f + fatiguePenalty*0.45f), 0, 1);
     else stamina = clamp(stamina + dt*(0.23f - fatiguePenalty), 0, 1);
+
+    // Every day starts with a later-day fatigue baseline set in
+    // setupDaySettings(). Active time then accumulates fatigue, with sprinting
+    // being deliberately more expensive. Sleeping starts the next day with its
+    // new baseline and therefore acts as the recovery transition.
+    const float fatigueRate = isSprinting ? 0.018f : (moveDir.length() > 0.0001f ? 0.007f : 0.003f);
+    fatigue = clamp(fatigue + dt * fatigueRate, 0.0f, 1.0f);
 
     camera.position.x = clamp(camera.position.x, -160.0f, 160.0f);
     camera.position.z = clamp(camera.position.z, -160.0f, 160.0f);
@@ -1226,46 +1247,49 @@ void Game::update(float dt) {
         if (!wellRepaired) {
             objectiveText = loc.tr("d2.check", "Inspect the well near the village.");
             if (dw < 5.5f && interact) { wellRepaired = true; audio.playSound("repair"); saveProgress(); }
-        } else if (dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
+        } else if (canAdvanceFromDay(2, progressionStateFromGame(*this)) && dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
     }
     else if (currentDay == 3) {
         for (auto& l : woodLogs) if (!l.collected && (camera.position - l.pos).length() < 3.3f && interact) {
             l.collected = true; logsCollected++; audio.playSound("pickup"); saveProgress();
         }
         if (logsCollected < 3) objectiveText = loc.tr("d3.progress", "Collect firewood") + " (" + std::to_string(logsCollected) + "/3)";
-        else if (dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
+        else if (canAdvanceFromDay(3, progressionStateFromGame(*this)) && dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
     }
     else if (currentDay == 4) {
         for (auto& f : flowers) if (!f.collected && (camera.position - f.pos).length() < 2.9f && interact) {
             f.collected = true; flowersCollected++; audio.playSound("pickup"); saveProgress();
         }
         if (flowersCollected < 8) objectiveText = loc.tr("d4.progress", "Gather flowers") + " (" + std::to_string(flowersCollected) + "/8)";
-        else if (dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
+        else if (canAdvanceFromDay(4, progressionStateFromGame(*this)) && dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
     }
     else if (currentDay == 5) {
-        float dt = (camera.position - oldTool.pos).length();
+        float toolDistance = (camera.position - oldTool.pos).length();
         if (!toolFound) {
             objectiveText = loc.tr("d5.search", "Search west of the village for tools.");
-            if (dt < 4.5f && interact) { toolFound = true; audio.playSound("pickup"); saveProgress(); }
-        } else if (dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
+            if (toolDistance < 4.5f && interact) { toolFound = true; audio.playSound("pickup"); saveProgress(); }
+        } else if (canAdvanceFromDay(5, progressionStateFromGame(*this)) && dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
     }
     else if (currentDay == 6) {
         for (auto& s : stones) if (!s.collected && (camera.position - s.pos).length() < 3.1f && interact) {
             s.collected = true; stonesCollected++; audio.playSound("pickup"); saveProgress();
         }
         if (stonesCollected < 6) objectiveText = loc.tr("d6.progress", "Collect stones") + " (" + std::to_string(stonesCollected) + "/6)";
-        else if (dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
+        else if (canAdvanceFromDay(6, progressionStateFromGame(*this)) && dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
     }
     else if (currentDay == 7) {
         float dh = (camera.position - rareHerb.pos).length();
         if (!herbFound) {
             objectiveText = loc.tr("d7.herb", "Find rare herbs in the deeper forest.");
             if (dh < 4.2f && interact) { herbFound = true; audio.playSound("pickup"); saveProgress(); }
-        } else if (dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
+        } else if (canAdvanceFromDay(7, progressionStateFromGame(*this)) && dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
     }
     else if (currentDay == 8) {
-        objectiveText = loc.tr("d8.final", "Finish gathering resources.");
-        if (dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
+        const bool preparationsComplete = canAdvanceFromDay(8, progressionStateFromGame(*this));
+        objectiveText = preparationsComplete
+            ? loc.tr("d8.final", "Return to the cabin when you are ready.")
+            : loc.tr("d8.progress", "Complete every earlier preparation before resting.");
+        if (preparationsComplete && dCabin < 4.2f && interact) { state = STATE_SLEEP_FADE; stateTimer = 0; audio.playSound("sleep"); }
     }
     else if (currentDay == 9) {
         objectiveText = loc.tr("d9.end", "Return to the cabin to end your journey.");
